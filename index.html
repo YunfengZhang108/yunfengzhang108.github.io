@@ -3,6 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script id="site-theme">
+(function () {
+  "use strict";
+
+  var root = document.documentElement;
+  var storageKey = "yunfeng-homepage-theme";
+  var mode = "auto";
+  var timer = null;
+  var toggle = null;
+
+  function validMode(value) {
+    return value === "light" || value === "dark" || value === "auto";
+  }
+
+  try {
+    var saved = window.localStorage.getItem(storageKey);
+    if (validMode(saved)) mode = saved;
+  } catch (error) {
+    // The switch also works when browser storage is unavailable.
+  }
+
+  function localTheme() {
+    var hour = new Date().getHours();
+    return hour >= 7 && hour < 19 ? "light" : "dark";
+  }
+
+  function applyTheme() {
+    var theme = mode === "auto" ? localTheme() : mode;
+    root.setAttribute("data-theme", theme);
+    if (toggle) {
+      var label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+      toggle.setAttribute("aria-label", label);
+      toggle.setAttribute("title", label);
+    }
+  }
+
+  function scheduleClockUpdate() {
+    window.clearTimeout(timer);
+    timer = null;
+    if (mode !== "auto") return;
+
+    var now = new Date();
+    var next = new Date(now.getTime());
+    if (now.getHours() < 7) {
+      next.setHours(7, 0, 0, 0);
+    } else if (now.getHours() < 19) {
+      next.setHours(19, 0, 0, 0);
+    } else {
+      next.setDate(next.getDate() + 1);
+      next.setHours(7, 0, 0, 0);
+    }
+    // Recheck within a minute if the visitor changes their clock or time zone.
+    var delay = Math.min(60000, Math.max(1, next.getTime() - now.getTime()));
+    timer = window.setTimeout(refreshClock, delay);
+  }
+
+  function refreshClock() {
+    if (mode === "auto") applyTheme();
+    scheduleClockUpdate();
+  }
+
+  function chooseMode(value) {
+    mode = value;
+    applyTheme();
+    scheduleClockUpdate();
+    try {
+      window.localStorage.setItem(storageKey, mode);
+    } catch (error) {
+      // Retain the explicit choice for this visit even when it cannot be saved.
+    }
+  }
+
+  // Set the appearance before stylesheets and page content are rendered.
+  applyTheme();
+  scheduleClockUpdate();
+
+  function connectControls() {
+    toggle = document.getElementById("theme-toggle");
+    var controls = document.getElementById("theme-controls");
+    if (!toggle || !controls) return;
+
+    toggle.addEventListener("click", function () {
+      chooseMode(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    });
+    applyTheme();
+    controls.hidden = false;
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", connectControls, { once: true });
+  } else {
+    connectControls();
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) refreshClock();
+  });
+  window.addEventListener("pageshow", refreshClock);
+  window.addEventListener("focus", refreshClock);
+  window.addEventListener("storage", function (event) {
+    if (event.key !== storageKey && event.key !== null) return;
+    mode = validMode(event.newValue) ? event.newValue : "auto";
+    applyTheme();
+    scheduleClockUpdate();
+  });
+}());
+</script>
 <title>Yunfeng Zhang 張雲峯</title>
 <link rel="shortcut icon" href="disk.ico">
 <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">
@@ -11,15 +118,42 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@700&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&amp;display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.1.0/style.css">
 <style id="website-styles">
+:root {
+  color-scheme: light;
+  --page-background: #fff;
+  --text-color: #333;
+  --heading-color: #222;
+  --strong-color: #111;
+  --accent-color: #800000;
+  --divider-color: #e5e5e5;
+  --abstract-border-color: #d9b3b3;
+  --photo-border-color: #111;
+  --theme-hover-background: #f2f2f2;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page-background: #191919;
+  --text-color: #e6e2dd;
+  --heading-color: #f4f1ec;
+  --strong-color: #f4f1ec;
+  --accent-color: #e3a0a0;
+  --divider-color: #3d3d3d;
+  --abstract-border-color: #775454;
+  --photo-border-color: #777;
+  --theme-hover-background: #2b2b2b;
+}
+
 html {
+  background: var(--page-background);
   font-size: 16px;
   scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
-  background: #fff;
-  color: #333;
+  background: var(--page-background);
+  color: var(--text-color);
   font-family: "Source Serif 4", Georgia, serif;
   font-size: 17px;
   line-height: 1.6;
@@ -39,8 +173,68 @@ body {
   padding-bottom: 0;
 }
 
+.site-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.site-header-row h1 {
+  min-width: 0;
+}
+
+.theme-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.theme-controls[hidden] {
+  display: none;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--strong-color);
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  background: var(--theme-hover-background);
+  color: var(--accent-color);
+}
+
+.theme-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-toggle .theme-icon-sun,
+:root[data-theme="dark"] .theme-toggle .theme-icon-moon {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle .theme-icon-sun {
+  display: block;
+}
+
 h1, h2 {
-  color: #222;
+  color: var(--heading-color);
   font-family: "Source Serif 4", Georgia, serif;
   font-weight: 600;
   line-height: 1.2;
@@ -57,26 +251,26 @@ h2 {
 }
 
 .chinese-name {
-  color: #222;
+  color: var(--heading-color);
   font-family: "LXGW WenKai", "Noto Serif SC", serif;
   white-space: nowrap;
 }
 
 a {
-  color: #800000;
+  color: var(--accent-color);
   text-decoration: none;
   border-bottom: 1px solid transparent;
   transition: color 0.2s ease, border-color 0.2s ease;
 }
 
 a:hover, a:focus {
-  color: #111;
+  color: var(--strong-color);
   text-decoration: none;
   border-bottom-color: currentColor;
 }
 
 .chinese-name:hover, .chinese-name:focus {
-  color: #800000;
+  color: var(--accent-color);
   border-bottom-color: transparent;
 }
 
@@ -89,7 +283,7 @@ button:active:focus:not(:focus-visible) {
 a:focus-visible,
 button:focus-visible,
 button.btn:focus-visible {
-  outline: 2px solid #800000;
+  outline: 2px solid var(--accent-color);
   outline-offset: 4px;
 }
 
@@ -103,7 +297,7 @@ button.btn:focus-visible {
   left: 12px;
   z-index: 1100;
   padding: 8px 12px;
-  background: #fff;
+  background: var(--page-background);
   transform: translateY(-160%);
 }
 
@@ -115,7 +309,7 @@ button.btn:focus-visible {
   position: sticky;
   top: 0;
   z-index: 1000;
-  background: #fff;
+  background: var(--page-background);
 }
 
 .site-nav-links {
@@ -129,14 +323,14 @@ button.btn:focus-visible {
 }
 
 .site-nav.has-divider .site-nav-links {
-  border-bottom-color: #e5e5e5;
+  border-bottom-color: var(--divider-color);
 }
 
 .site-nav-links a {
   display: block;
   box-sizing: border-box;
   padding: 11px 2px;
-  color: #111;
+  color: var(--strong-color);
   font-family: "Source Sans 3", Arial, sans-serif;
   font-size: 14px;
   font-weight: 700;
@@ -149,7 +343,7 @@ button.btn:focus-visible {
 .site-nav-links a:hover,
 .site-nav-links a:focus,
 .site-nav-links a.is-active {
-  color: #800000;
+  color: var(--accent-color);
   border-bottom-color: currentColor;
 }
 
@@ -185,7 +379,7 @@ main, section[id] {
   max-width: 36%;
   height: auto;
   margin: 4px 0 18px 28px;
-  border: 1px solid #111;
+  border: 1px solid var(--photo-border-color);
   border-radius: 10px;
 }
 
@@ -219,7 +413,7 @@ main, section[id] {
   border-bottom: 1px solid transparent;
   border-radius: 0;
   background: transparent;
-  color: #800000;
+  color: var(--accent-color);
   font: inherit;
   vertical-align: baseline;
   text-decoration: none;
@@ -228,7 +422,7 @@ main, section[id] {
 
 .abstract-toggle.btn-link:hover,
 .abstract-toggle.btn-link:focus {
-  color: #111;
+  color: var(--strong-color);
   text-decoration: none;
   border-bottom-color: currentColor;
 }
@@ -248,7 +442,7 @@ main, section[id] {
 .abstract-content {
   margin-top: 0;
   padding: 4px 0 4px 16px;
-  border-left: 2px solid #d9b3b3;
+  border-left: 2px solid var(--abstract-border-color);
   overflow-wrap: anywhere;
 }
 
@@ -380,7 +574,20 @@ main, section[id] {
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header page-container">
-  <h1>Yunfeng Zhang <a class="chinese-name" href="https://ctext.org/text.pl?node=206138&amp;if=gb" target="_blank" rel="noopener noreferrer" lang="zh-Hant">張雲峯</a></h1>
+  <div class="site-header-row">
+    <h1>Yunfeng Zhang <a class="chinese-name" href="https://ctext.org/text.pl?node=206138&amp;if=gb" target="_blank" rel="noopener noreferrer" lang="zh-Hant">張雲峯</a></h1>
+    <div class="theme-controls" id="theme-controls" role="group" aria-label="Color theme" hidden>
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme">
+        <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M20.9 13.2A9 9 0 0 1 10.8 3.1 9 9 0 1 0 20.9 13.2Z"></path>
+        </svg>
+        <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
   <br>
 </header>
 
